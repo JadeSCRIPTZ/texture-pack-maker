@@ -3,31 +3,46 @@ package com.jadescriptz.tpm.client.ui;
 import com.jadescriptz.tpm.client.Workspace;
 import com.jadescriptz.tpm.core.ColorUtil;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.gui.components.EditBox;
 
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.IntStream;
 
-/** HSV picker, HEX/RGB input and swatches. */
+/** Colour tab: picker, HEX/RGB, brush settings and swatches. */
 final class ColorPanel implements SidePanel {
-    private static final String[] SWATCH_TABS = {"Texture", "Recent", "Presets"};
+    private static final String[] SWATCH_TABS = {"Texture", "Recent", "Presets"}, SHORT_TABS = {"Used", "Last", "Dyes"};
+    private static final int[] CHANNEL_COLORS = {0xFFE5534B, 0xFF57AB5A, 0xFF539BF5};
     /** The 16 dye colours, then gold, diamond, emerald, redstone, netherite, wood, stone, lapis. */
-    private static final List<Integer> PRESETS = java.util.stream.IntStream.of(
+    private static final List<Integer> PRESETS = IntStream.of(
             0xF9FFFE, 0x9D9D97, 0x474F52, 0x1D1D21, 0x835432, 0xB02E26, 0xF9801D, 0xFED83D,
             0x80C71F, 0x5E7C16, 0x169C9C, 0x3AB3DA, 0x3C44AA, 0x8932B8, 0xC74EBD, 0xF38BAA,
             0xFDF55F, 0x4AEDD9, 0x17DD62, 0xAA0F01, 0x4D494D, 0x9C7F4E, 0x7D7D7D, 0x1F4AAA)
             .map(c -> c | 0xFF000000).boxed().toList();
 
-    private int swatchTab;
-    private EditBox hex;
-    private final EditBox[] rgb = new EditBox[3];
-    private int size, shownColor;
-    private boolean syncing;
+    private final Workspace ws;
+    private final TextField hex;
+    private final TextField[] rgb = new TextField[3];
+    private int swatchTab, shownColor;
     private List<Integer> palette = List.of();
     private String paletteKey = "";
+
+    ColorPanel(Workspace ws) {
+        this.ws = ws;
+        hex = new TextField("#RRGGBB", 7, TextField.HEX, v -> {
+            Integer color = ColorUtil.parseHex(v);
+            if (color != null) ws.setColor(color);
+        });
+        for (int i = 0; i < 3; i++) {
+            int shift = 16 - 8 * i;
+            rgb[i] = new TextField("RGB".substring(i, i + 1), 3, TextField.DIGITS, v -> {
+                if (!v.matches("\\d{1,3}") || Integer.parseInt(v) > 255) return;
+                ws.setColor((ws.profile.color & ~(255 << shift)) | Integer.parseInt(v) << shift);
+            });
+        }
+    }
 
     @Override
     public String title() {
@@ -35,98 +50,92 @@ final class ColorPanel implements SidePanel {
     }
 
     @Override
-    public void init(EditorScreen screen, Rect area) {
-        Workspace ws = screen.ws;
-        size = Math.max(36, Math.min(Math.min(100, area.w() - 8), area.h() - 118));
-        int y = area.y() + size + 17;
-        hex = screen.box(area.x() + 22, y, area.w() - 26, "", "#RRGGBB", 7, value -> {
-            Integer color = ColorUtil.parseHex(value);
-            if (!syncing && color != null) {
-                shownColor = color;
-                ws.setColor(color);
-                fillRgb(color);
-            }
-        });
-        int w = (area.w() - 10) / 3;
-        for (int i = 0; i < 3; i++) {
-            int shift = 16 - 8 * i;
-            rgb[i] = screen.box(area.x() + 4 + i * (w + 1), y + 16, w, "", "RGB".substring(i, i + 1), 3, value -> {
-                if (syncing || !value.matches("\\d{1,3}") || Integer.parseInt(value) > 255) return;
-                int color = (ws.profile.color & ~(255 << shift)) | Integer.parseInt(value) << shift;
-                shownColor = color;
-                ws.setColor(color);
-                syncing = true;
-                hex.setValue(ColorUtil.hex(color));
-                syncing = false;
-            });
-        }
-        shownColor = 0;
+    public Icon icon() {
+        return Icon.PALETTE;
     }
 
-    private void fillRgb(int color) {
-        syncing = true;
-        for (int i = 0; i < 3; i++) rgb[i].setValue(String.valueOf((color >> (16 - 8 * i)) & 255));
-        syncing = false;
+    /** Fields follow the colour, except the one being typed in. */
+    private void sync(Ui ui) {
+        if (shownColor == ws.profile.color) return;
+        shownColor = ws.profile.color;
+        if (ui.focused != hex) hex.set(ColorUtil.hex(shownColor));
+        for (int i = 0; i < 3; i++) {
+            if (ui.focused != rgb[i]) rgb[i].set(String.valueOf((shownColor >> (16 - 8 * i)) & 255));
+        }
     }
 
     @Override
     public void draw(EditorScreen screen, GuiGraphicsExtractor g, Rect area) {
-        Workspace ws = screen.ws;
         Ui ui = screen.ui;
-        if (shownColor != ws.profile.color) {
-            shownColor = ws.profile.color;
-            fillRgb(shownColor);
-            syncing = true;
-            hex.setValue(ColorUtil.hex(shownColor));
-            syncing = false;
-        }
+        sync(ui);
+        int x = area.x(), w = area.w(), y = area.y() + 1;
 
-        // saturation (x) / value (y) square: each column is a gradient down to black
-        int x = area.x() + (area.w() - size) / 2, y = area.y() + 2;
-        for (int i = 0; i < size; i++) {
-            g.fillGradient(x + i, y, x + i + 1, y + size, ColorUtil.hsv(ws.hue, i / (size - 1f), 1), 0xFF000000);
+        int svH = Math.max(40, Math.min(96, area.h() - 122));
+        for (int i = 0; i < w; i++) {
+            g.fillGradient(x + i, y, x + i + 1, y + svH, ColorUtil.hsv(ws.hue, i / (w - 1f), 1), 0xFF000000);
         }
-        g.outline(x + Math.round(ws.sat * (size - 1)) - 2, y + Math.round((1 - ws.val) * (size - 1)) - 2, 5, 5,
-                ws.val > 0.5f ? 0xFF000000 : 0xFFFFFFFF);
-        ui.area(x, y, size, size, (mx, my, p) -> ws.setHsv(ws.hue,
-                clamp((mx - x) / (size - 1)), 1 - clamp((my - y) / (size - 1))));
+        g.outline(x - 1, y - 1, w + 2, svH + 2, Theme.BORDER);
+        int mx = x + Math.round(ws.sat * (w - 1)), my = y + Math.round((1 - ws.val) * (svH - 1));
+        g.outline(mx - 3, my - 3, 7, 7, 0xFF000000);
+        g.outline(mx - 2, my - 2, 5, 5, 0xFFFFFFFF);
+        int svTop = y;
+        ui.area(x, y, w, svH, (px, py, p) -> ws.setHsv(ws.hue, clamp((px - x) / (w - 1)), 1 - clamp((py - svTop) / (svH - 1))));
 
-        int hx = area.x() + 4, hy = y + size + 3, hw = area.w() - 8;
-        for (int i = 0; i < hw; i++) g.fill(hx + i, hy, hx + i + 1, hy + 9, ColorUtil.hsv(i / (float) hw, 1, 1));
-        int mark = hx + Math.round(ws.hue * (hw - 1));
+        int hy = y + svH + 6;
+        for (int i = 0; i < w; i++) g.fill(x + i, hy, x + i + 1, hy + 9, ColorUtil.hsv(i / (float) w, 1, 1));
+        g.outline(x - 1, hy - 1, w + 2, 11, Theme.BORDER);
+        int mark = x + Math.round(ws.hue * (w - 1));
+        g.outline(mark - 2, hy - 2, 5, 13, 0xFF000000);
         g.outline(mark - 1, hy - 1, 3, 11, 0xFFFFFFFF);
-        ui.area(hx, hy, hw, 9, (mx, my, p) -> ws.setHsv(clamp((mx - hx) / hw) * 0.999f, ws.sat, ws.val));
+        ui.area(x, hy - 2, w, 13, (px, py, p) -> ws.setHsv(clamp((px - x) / w) * 0.999f, ws.sat, ws.val));
 
-        int sy = y + size + 15;
-        g.fill(area.x() + 4, sy, area.x() + 18, sy + 14, ws.profile.color);
-        g.outline(area.x() + 4, sy, 14, 14, 0xFFFFFFFF);
+        int ry = hy + 15;
+        Theme.box(g, x, ry, 18, 16, 0xFF000000 | ws.profile.color, Theme.BORDER);
+        hex.draw(ui, g, x + 22, ry, w - 22, 16, null);
 
-        int ty = sy + 33;
-        int tw = (area.w() - 10) / 3;
+        int fy = ry + 20, cell = (w - 4) / 3;
+        for (int i = 0; i < 3; i++) {
+            int fx = x + i * (cell + 2);
+            rgb[i].draw(ui, g, fx, fy, cell, 16, null);
+            g.fill(fx + 1, fy + 3, fx + 3, fy + 13, CHANNEL_COLORS[i]);
+        }
+
+        int sy = fy + 20, half = (w - 3) / 2;
+        ui.slider(g, x, sy, half, 14, "Size", String.valueOf(ws.profile.brushSize), (ws.profile.brushSize - 1) / 7f, v -> {
+            ws.profile.brushSize = 1 + Math.round(v * 7);
+            ws.profileChanged();
+        });
+        ui.slider(g, x + half + 3, sy, w - half - 3, 14, half >= 70 ? "Opacity" : "Op",
+                Math.round(ws.profile.opacity * 100) + "%", ws.profile.opacity, v -> {
+                    ws.profile.opacity = Math.max(0.05f, v);
+                    ws.profileChanged();
+                });
+
+        int ty = sy + 19, tw = (w - 4) / 3;
+        if (ty + 14 > area.bottom()) return;
         for (int i = 0; i < 3; i++) {
             int tab = i;
-            ui.button(g, area.x() + 4 + i * (tw + 1), ty, tw, SWATCH_TABS[i], swatchTab == i, () -> swatchTab = tab);
+            ui.button(g, x + i * (tw + 2), ty, tw, 13, tw >= 48 ? SWATCH_TABS[i] : SHORT_TABS[i], null, Ui.Style.GHOST, swatchTab == i, null, () -> swatchTab = tab);
         }
         List<Integer> colors = switch (swatchTab) {
-            case 0 -> palette(ws);
+            case 0 -> palette();
             case 1 -> ws.profile.recentColors;
             default -> PRESETS;
         };
-        int cols = Math.max(1, (area.w() - 8) / 11);
+        int cols = Math.max(1, (w + 1) / 12);
         for (int i = 0; i < colors.size(); i++) {
-            int cx = area.x() + 4 + i % cols * 11, cy = ty + 16 + i / cols * 11;
-            if (cy + 10 > area.y() + area.h()) break;
-            int color = colors.get(i);
-            g.fill(cx, cy, cx + 10, cy + 10, color | 0xFF000000);
-            if (ui.hovered(cx, cy, 10, 10)) g.outline(cx, cy, 10, 10, 0xFFFFFFFF);
-            ui.click(cx, cy, 10, 10, () -> ws.setColor(color));
+            int cx = x + i % cols * 12, cy = ty + 17 + i / cols * 12;
+            if (cy + 11 > area.bottom()) break;
+            int color = colors.get(i) | 0xFF000000;
+            Theme.rrect(g, cx, cy, 11, 11, color);
+            if (ui.hovered(cx, cy, 11, 11)) g.outline(cx - 1, cy - 1, 13, 13, Theme.TEXT);
+            ui.click(cx, cy, 11, 11, () -> ws.setColor(color));
         }
     }
 
-    /** Most used colours of the open texture. */
-    private List<Integer> palette(Workspace ws) {
+    /** Most used colours of the open texture, recounted when it changes. */
+    private List<Integer> palette() {
         String key = ws.texture + ws.revision;
-        // not recounted mid-stroke: large textures would stutter
         if (ws.canvas == null || key.equals(paletteKey) || ws.stroking) return palette;
         paletteKey = key;
         Map<Integer, Integer> count = new HashMap<>();

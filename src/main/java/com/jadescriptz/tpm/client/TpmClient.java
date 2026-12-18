@@ -45,8 +45,11 @@ public final class TpmClient implements ClientModInitializer {
     public void onInitializeClient() {
         KeyMapping key = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.texturepackmaker.open",
                 InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_K, KeyMapping.Category.MISC));
+        KeyMapping pick = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.texturepackmaker.pick",
+                InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_J, KeyMapping.Category.MISC));
         ClientTickEvents.END_CLIENT_TICK.register(mc -> {
             while (key.consumeClick()) open(mc, null);
+            while (pick.consumeClick()) Picker.open(mc);
             if (workspace != null) workspace.tick();
         });
         ScreenEvents.AFTER_INIT.register((mc, screen, width, height) -> {

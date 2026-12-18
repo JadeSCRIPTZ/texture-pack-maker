@@ -6,6 +6,7 @@ import com.jadescriptz.tpm.client.TpmClient;
 import com.jadescriptz.tpm.client.Workspace;
 import com.jadescriptz.tpm.client.ui.EditorScreen;
 import com.jadescriptz.tpm.client.ui.ProfilesScreen;
+import com.jadescriptz.tpm.client.ui.Toasts;
 import com.jadescriptz.tpm.core.ProfileStore;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
@@ -76,6 +77,95 @@ public class EditorGameTest implements FabricClientGameTest {
         });
         ctx.takeScreenshot("03-applied");
 
+        // line tool: a diagonal drag
+        key(ctx, GLFW.GLFW_KEY_L, 0);
+        cursorTo(ctx, 2, 12);
+        ctx.getInput().holdMouse(0);
+        ctx.waitTicks(2);
+        cursorTo(ctx, 9, 5);
+        ctx.waitTicks(3);
+        ctx.getInput().releaseMouse(0);
+        ctx.waitTicks(2);
+        check(pixel(ctx, 5, 9) == MAGENTA && pixel(ctx, 2, 12) == MAGENTA, "line tool draws a diagonal");
+
+        // hollow rectangle, then filled rectangle
+        key(ctx, GLFW.GLFW_KEY_R, 0);
+        cursorTo(ctx, 10, 1);
+        ctx.getInput().holdMouse(0);
+        ctx.waitTicks(2);
+        cursorTo(ctx, 14, 5);
+        ctx.waitTicks(3);
+        ctx.getInput().releaseMouse(0);
+        ctx.waitTicks(2);
+        check(pixel(ctx, 10, 3) == MAGENTA && pixel(ctx, 12, 3) != MAGENTA, "rectangle is hollow");
+        key(ctx, GLFW.GLFW_KEY_R, GLFW.GLFW_MOD_SHIFT);
+        cursorTo(ctx, 11, 8);
+        ctx.getInput().holdMouse(0);
+        ctx.waitTicks(2);
+        cursorTo(ctx, 14, 11);
+        ctx.waitTicks(3);
+        ctx.getInput().releaseMouse(0);
+        ctx.waitTicks(2);
+        check(pixel(ctx, 12, 9) == MAGENTA, "filled rectangle is solid");
+        key(ctx, GLFW.GLFW_KEY_B, 0);
+        ctx.takeScreenshot("03b-shapes");
+
+        // flip and rotate act on the whole texture, and undo brings it back
+        int cornerBefore = pixel(ctx, 3, 4);
+        key(ctx, GLFW.GLFW_KEY_H, 0);
+        ctx.waitTicks(2);
+        check(pixel(ctx, 12, 4) == cornerBefore && pixel(ctx, 3, 4) != MAGENTA, "flip horizontal");
+        key(ctx, GLFW.GLFW_KEY_Z, GLFW.GLFW_MOD_CONTROL);
+        ctx.waitTicks(2);
+        check(pixel(ctx, 3, 4) == MAGENTA, "undo flips back");
+        key(ctx, GLFW.GLFW_KEY_T, 0);
+        ctx.waitTicks(2);
+        check(pixel(ctx, 11, 3) == MAGENTA, "rotate turns (3,4) to (11,3)");
+        key(ctx, GLFW.GLFW_KEY_Z, GLFW.GLFW_MOD_CONTROL);
+        ctx.waitTicks(2);
+
+        // hold O to see the original
+        key(ctx, GLFW.GLFW_KEY_O, 0);
+        ctx.waitTicks(3);
+        check(ctx.computeOnClient(mc -> ((EditorScreen) mc.gui.screen()).comparing()), "O shows the original");
+        ctx.takeScreenshot("03c-compare");
+        onClient(ctx, mc -> mc.gui.screen().keyReleased(new KeyEvent(GLFW.GLFW_KEY_O, 0, 0)));
+        ctx.waitTicks(2);
+        check(!ctx.computeOnClient(mc -> ((EditorScreen) mc.gui.screen()).comparing()), "releasing O returns to the edit");
+
+        // search field: click-free focus, real typed characters
+        onClient(ctx, mc -> ((EditorScreen) mc.gui.screen()).focusSearch());
+        ctx.getInput().typeChars("bamboo");
+        ctx.waitTicks(4);
+        int found = ctx.computeOnClient(mc -> ((EditorScreen) mc.gui.screen()).visibleTextureCount());
+        check(found > 0 && found < 100, "typing filters the browser, found " + found);
+        ctx.takeScreenshot("03d-search");
+        onClient(ctx, mc -> ((EditorScreen) mc.gui.screen()).closeOverlays());
+        key(ctx, GLFW.GLFW_KEY_ESCAPE, 0);
+        ctx.waitTicks(2);
+        check(ctx.computeOnClient(mc -> mc.gui.screen() instanceof EditorScreen), "Esc only leaves the text field");
+
+        // profile menu, help, and the reset confirmation
+        onClient(ctx, mc -> ((EditorScreen) mc.gui.screen()).showProfileMenu());
+        ctx.waitTicks(10);
+        ctx.takeScreenshot("03e-profile-menu");
+        key(ctx, GLFW.GLFW_KEY_ESCAPE, 0);
+        onClient(ctx, mc -> ((EditorScreen) mc.gui.screen()).showHelp());
+        ctx.waitTicks(10);
+        ctx.takeScreenshot("03f-help");
+        key(ctx, GLFW.GLFW_KEY_ESCAPE, 0);
+        ctx.waitTicks(2);
+        onClient(ctx, mc -> ((EditorScreen) mc.gui.screen()).requestReset());
+        ctx.waitTicks(10);
+        check(ctx.computeOnClient(mc -> ((EditorScreen) mc.gui.screen()).modalOpen()), "reset asks first");
+        ctx.takeScreenshot("03g-confirm");
+        key(ctx, GLFW.GLFW_KEY_ENTER, 0);
+        ctx.waitTicks(3);
+        check(pixel(ctx, 3, 4) != MAGENTA, "confirming restores the vanilla pixels");
+        key(ctx, GLFW.GLFW_KEY_Z, GLFW.GLFW_MOD_CONTROL);
+        ctx.waitTicks(2);
+        check(pixel(ctx, 3, 4) == MAGENTA, "reset can be undone");
+
         onClient(ctx, mc -> {
             Workspace ws = workspace();
             String first = ws.profileId, second = ws.store.create("Second Pack");
@@ -89,22 +179,35 @@ public class EditorGameTest implements FabricClientGameTest {
             check(ws.importPack(zip) && ws.modified.size() == 1 && ws.canvas.get(3, 4) == MAGENTA, "zip imports back");
         });
         ctx.setScreen(() -> new ProfilesScreen(workspace(), null));
-        ctx.waitTicks(5);
+        ctx.waitTicks(10);
+        onClient(ctx, mc -> Toasts.clear());
+        ctx.waitTicks(2);
         ctx.takeScreenshot("04-profiles");
+        onClient(ctx, mc -> ((ProfilesScreen) mc.gui.screen()).askDeleteForTest());
+        ctx.waitTicks(10);
+        check(ctx.computeOnClient(mc -> ((ProfilesScreen) mc.gui.screen()).modalOpen()), "delete asks first");
+        ctx.takeScreenshot("04b-delete-confirm");
+        key(ctx, GLFW.GLFW_KEY_ESCAPE, 0);
 
         ctx.getInput().resizeWindow(1280, 720);
         ctx.setScreen(() -> new EditorScreen(workspace(), null));
         onClient(ctx, mc -> check(workspace().open("block/water_still.png") && workspace().frames > 1, "animation frames"));
         ctx.waitTicks(10);
+        onClient(ctx, mc -> Toasts.clear());
+        ctx.waitTicks(2);
         ctx.takeScreenshot("05-animated");
         onClient(ctx, mc -> {
             check(workspace().open("block/bamboo_block.png"), "open bamboo");
             ((EditorScreen) mc.gui.screen()).showTab(1);
         });
         ctx.waitTicks(10);
+        onClient(ctx, mc -> Toasts.clear());
+        ctx.waitTicks(2);
         ctx.takeScreenshot("06-preview");
         onClient(ctx, mc -> ((EditorScreen) mc.gui.screen()).showTab(2));
         ctx.waitTicks(10);
+        onClient(ctx, mc -> Toasts.clear());
+        ctx.waitTicks(2);
         ctx.takeScreenshot("07-pack");
         ctx.setScreen(TitleScreen::new);
     }
@@ -146,6 +249,11 @@ public class EditorGameTest implements FabricClientGameTest {
             return new double[]{p[0] * scale, p[1] * scale};
         });
         ctx.getInput().setCursorPos(at[0], at[1]);
+    }
+
+    private static void key(ClientGameTestContext ctx, int key, int modifiers) {
+        onClient(ctx, mc -> mc.gui.screen().keyPressed(new KeyEvent(key, 0, modifiers)));
+        ctx.waitTicks(1);
     }
 
     private static void check(boolean ok, String what) {

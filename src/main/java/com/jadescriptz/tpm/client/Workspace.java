@@ -5,6 +5,7 @@ import com.jadescriptz.tpm.core.History;
 import com.jadescriptz.tpm.core.PackExporter;
 import com.jadescriptz.tpm.core.PixelCanvas;
 import com.jadescriptz.tpm.core.Profile;
+import com.jadescriptz.tpm.client.ui.Toasts;
 import com.jadescriptz.tpm.core.ProfileStore;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.SharedConstants;
@@ -44,6 +45,8 @@ public final class Workspace {
     public long statusAt;
     /** True while the mouse is painting; autosave waits. */
     public boolean stroking;
+    /** Bumped when the pack icon changes. */
+    public int iconRevision;
 
     private final Map<String, History> histories = new HashMap<>();
     private boolean canvasDirty, profileDirty;
@@ -61,6 +64,7 @@ public final class Workspace {
         status = text;
         statusError = error;
         statusAt = System.currentTimeMillis();
+        Toasts.add(text, error);
     }
 
     private void fail(String what, Exception e) {
@@ -138,6 +142,44 @@ public final class Workspace {
             fail("Could not open " + rel, e);
             return false;
         }
+    }
+
+    public PixelCanvas original() {
+        return original;
+    }
+
+    public boolean differsFromOriginal() {
+        return original != null && canvas != null && (original.width != canvas.width
+                || original.height != canvas.height || !Arrays.equals(original.px, canvas.px));
+    }
+
+    public Path iconFile() {
+        return store.dir(profileId).resolve("icon.png");
+    }
+
+    public void flipHorizontal() {
+        if (canvas == null) return;
+        history().record(canvas.px);
+        canvas.flipHorizontal();
+        edited();
+    }
+
+    public void flipVertical() {
+        if (canvas == null) return;
+        history().record(canvas.px);
+        canvas.flipVertical();
+        edited();
+    }
+
+    public void rotate() {
+        if (canvas == null) return;
+        if (!canvas.canRotate()) {
+            message("Only square textures can be rotated", true);
+            return;
+        }
+        history().record(canvas.px);
+        canvas.rotateClockwise();
+        edited();
     }
 
     public int frameHeight() {
@@ -314,7 +356,8 @@ public final class Workspace {
                     px[y * size + x] = canvas.get(x * canvas.width / size, frame * fh + y * fh / size);
                 }
             }
-            Files.write(store.dir(profileId).resolve("icon.png"), Textures.encode(new PixelCanvas(size, size, px)));
+            Files.write(iconFile(), Textures.encode(new PixelCanvas(size, size, px)));
+            iconRevision++;
             message("Pack icon set", false);
         } catch (IOException e) {
             fail("Could not set icon", e);

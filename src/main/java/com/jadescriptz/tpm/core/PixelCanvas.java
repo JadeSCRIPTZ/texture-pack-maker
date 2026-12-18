@@ -96,4 +96,52 @@ public final class PixelCanvas {
             todo.push(new int[]{p[0], p[1] - 1});
         }
     }
+
+    /** Rectangle between two corners. The outline is as thick as the brush. */
+    public void rect(int x0, int y0, int x1, int y1, boolean filled, int size, int argb, float opacity, BitSet touched) {
+        int l = Math.min(x0, x1), r = Math.max(x0, x1), t = Math.min(y0, y1), b = Math.max(y0, y1);
+        if (filled) {
+            for (int y = t; y <= b; y++) {
+                for (int x = l; x <= r; x++) stamp(x, y, 1, argb, opacity, false, touched);
+            }
+            return;
+        }
+        line(l, t, r, t, size, argb, opacity, false, touched);
+        line(r, t, r, b, size, argb, opacity, false, touched);
+        line(r, b, l, b, size, argb, opacity, false, touched);
+        line(l, b, l, t, size, argb, opacity, false, touched);
+    }
+
+    public void flipHorizontal() {
+        for (int y = top; y < bottom; y++) {
+            for (int x = 0; x < width / 2; x++) swap(y * width + x, y * width + width - 1 - x);
+        }
+    }
+
+    public void flipVertical() {
+        for (int y = 0; y < (bottom - top) / 2; y++) {
+            for (int x = 0; x < width; x++) swap((top + y) * width + x, (bottom - 1 - y) * width + x);
+        }
+    }
+
+    /** Only a square area (the current frame) can turn in place. */
+    public boolean canRotate() {
+        return bottom - top == width;
+    }
+
+    public void rotateClockwise() {
+        if (!canRotate()) return;
+        int n = width;
+        int[] old = new int[n * n];
+        for (int y = 0; y < n; y++) System.arraycopy(px, (top + y) * width, old, y * n, n);
+        for (int y = 0; y < n; y++) {
+            for (int x = 0; x < n; x++) px[(top + y) * width + x] = old[(n - 1 - x) * n + y];
+        }
+    }
+
+    private void swap(int a, int b) {
+        int t = px[a];
+        px[a] = px[b];
+        px[b] = t;
+    }
 }

@@ -1,0 +1,19 @@
+{
+	"schemaVersion": 1,
+	"id": "texturepackmaker",
+	"version": "${version}",
+	"name": "Texture Pack Maker",
+	"description": "Paint textures in game, keep them in profiles and export them as a resource pack.",
+	"authors": ["JadeSCRIPTZ"],
+	"contact": { "sources": "https://github.com/JadeSCRIPTZ/texture-pack-maker" },
+	"environment": "client",
+	"entrypoints": {
+		"client": ["com.jadescriptz.tpm.client.TpmClient"]
+	},
+	"depends": {
+		"fabricloader": ">=0.19.0",
+		"minecraft": "~26.2",
+		"java": ">=25",
+		"fabric-api": "*"
+	}
+}

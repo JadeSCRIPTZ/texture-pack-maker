@@ -10,7 +10,19 @@ public final class TextureGuess {
 
     /** Returns a path like "block/stone.png", or null when nothing fits. */
     public static String block(String id, Set<String> catalog) {
-        for (String suffix : BLOCK_SUFFIXES) {
+        return block(id, null, catalog);
+    }
+
+    /**
+     * Like {@link #block(String, Set)} but prefers the texture of the face being looked at:
+     * "up" ("_top"), "down" ("_bottom") or "side" ("_side"). A null face uses the default order.
+     */
+    public static String block(String id, String face, Set<String> catalog) {
+        String[] order = BLOCK_SUFFIXES;
+        if ("up".equals(face)) order = new String[]{"_top", "", "_side", "_front", "_0", "_bottom", "_stage0", "_on"};
+        else if ("down".equals(face)) order = new String[]{"_bottom", "", "_top", "_side", "_front", "_0", "_stage0", "_on"};
+        else if ("side".equals(face)) order = new String[]{"_side", "", "_front", "_top", "_0", "_bottom", "_stage0", "_on"};
+        for (String suffix : order) {
             if (catalog.contains("block/" + id + suffix + ".png")) return "block/" + id + suffix + ".png";
         }
         for (String shape : SHAPES) {
@@ -18,7 +30,7 @@ public final class TextureGuess {
             String base = id.substring(0, id.length() - shape.length());
             // oak_stairs -> oak_planks, brick_stairs -> bricks, stone_slab -> stone
             for (String name : new String[]{base, base + "s", base + "_planks", base + "_block"}) {
-                String hit = block(name, catalog);
+                String hit = block(name, face, catalog);
                 if (hit != null) return hit;
             }
         }

@@ -86,7 +86,7 @@ final class CanvasView {
         }
 
         int cw = c.width, ch = ws.frameHeight();
-        String key = ws.profileId + "/" + ws.texture + "/" + cw + "x" + ch;
+        String key = ws.profileId + "/" + ws.texture + "/" + cw + "x" + ch + "/" + view.w() + "x" + view.h();
         if (!key.equals(fittedTo)) {
             fittedTo = key;
             zoom = Math.max(1, Math.min((view.w() - 12) / cw, (view.h() - 12) / ch));

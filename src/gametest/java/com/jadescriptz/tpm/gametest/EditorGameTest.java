@@ -10,10 +10,12 @@ import com.jadescriptz.tpm.client.ui.Toasts;
 import com.jadescriptz.tpm.core.ProfileStore;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
+import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.gui.screens.TitleScreen;
 import net.minecraft.resources.Identifier;
+import net.minecraft.world.phys.HitResult;
 import org.lwjgl.glfw.GLFW;
 
 import java.io.IOException;
@@ -209,7 +211,52 @@ public class EditorGameTest implements FabricClientGameTest {
         onClient(ctx, mc -> Toasts.clear());
         ctx.waitTicks(2);
         ctx.takeScreenshot("07-pack");
+
+        // a big window shows hundreds of cells: every one of them must get its preview (this used to stop at 40)
+        onClient(ctx, mc -> mc.options.guiScale().set(2));
+        ctx.getInput().resizeWindow(2560, 1440);
+        ctx.waitTicks(40);
+        int pending = ctx.computeOnClient(mc -> ((EditorScreen) mc.gui.screen()).pendingThumbnails());
+        check(pending == 0, "every visible texture has a preview, still waiting: " + pending);
+        onClient(ctx, mc -> Toasts.clear());
+        ctx.waitTicks(2);
+        ctx.takeScreenshot("08-big-grid");
+        key(ctx, GLFW.GLFW_KEY_ESCAPE, 0);
+        ctx.waitTicks(5);
+        ctx.getInput().resizeWindow(854, 480);
+
+        // aim at blocks in a real world and press the key
+        try (TestSingleplayerContext world = ctx.worldBuilder().create()) {
+            world.getServer().runCommand("gamemode creative @p");
+            world.getServer().runCommand("fill -3 99 -3 3 99 5 minecraft:stone");
+            world.getServer().runCommand("fill -3 100 -3 3 106 5 minecraft:air");
+            world.getServer().runCommand("setblock 0 100 0 minecraft:bamboo_block");
+            world.getServer().runCommand("setblock 2 100 0 minecraft:grass_block");
+            // yaw 180 looks north; the pitch decides whether the ray lands on the side or on the top of a block
+            aimAndPick(ctx, world, "tp @p 0.5 100 2.5 180 29", "block/bamboo_block.png", "09-picked-bamboo");
+            aimAndPick(ctx, world, "tp @p 2.5 100 2.5 180 17", "block/grass_block_top.png", "10-picked-grass-top");
+            aimAndPick(ctx, world, "tp @p 2.5 100 2.5 180 29", "block/grass_block_side.png", "11-picked-grass-side");
+        }
         ctx.setScreen(TitleScreen::new);
+    }
+
+    /** Teleports the player so the crosshair is on a block, presses the key and checks which texture opened. */
+    private static void aimAndPick(ClientGameTestContext ctx, TestSingleplayerContext world, String tp, String expected, String shot) {
+        world.getServer().runCommand(tp);
+        ctx.waitTicks(40);
+        ctx.takeScreenshot(shot + "-aim");
+        String state = ctx.computeOnClient(mc -> "hit=" + mc.hitResult + " player=" + (mc.player == null ? null : mc.player.position()
+                + " yaw=" + mc.player.getYRot() + " pitch=" + mc.player.getXRot()) + " screen=" + mc.gui.screen()
+                + " bambooBlockAt0=" + (mc.level == null ? null : mc.level.getBlockState(new net.minecraft.core.BlockPos(0, 100, 0))));
+        check(ctx.computeOnClient(mc -> mc.hitResult != null && mc.hitResult.getType() == HitResult.Type.BLOCK), "crosshair is on a block: " + state);
+        ctx.getInput().pressKey(TpmClient.PICK_KEY);
+        ctx.waitForScreen(EditorScreen.class);
+        ctx.waitTicks(10);
+        String opened = ctx.computeOnClient(mc -> workspace().texture);
+        check(expected.equals(opened), "pressing the key opened " + opened + ", expected " + expected);
+        ctx.takeScreenshot(shot);
+        key(ctx, GLFW.GLFW_KEY_ESCAPE, 0);
+        ctx.waitTicks(10);
     }
 
     private interface Step {

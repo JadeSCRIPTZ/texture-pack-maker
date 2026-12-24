@@ -3,6 +3,7 @@ package com.jadescriptz.tpm.client.ui;
 import com.jadescriptz.tpm.client.GpuImage;
 import com.jadescriptz.tpm.client.PackApplier;
 import com.jadescriptz.tpm.client.Textures;
+import com.jadescriptz.tpm.client.TpmClient;
 import com.jadescriptz.tpm.client.Workspace;
 import com.jadescriptz.tpm.core.PixelCanvas;
 import com.jadescriptz.tpm.core.Profile;
@@ -28,7 +29,7 @@ public final class EditorScreen extends Screen {
             {"L", "Line"}, {"R", "Rectangle"}, {"Shift+R", "Filled rectangle"}, {"H / V", "Flip H / V"},
             {"T", "Rotate 90 degrees"}, {"G", "Pixel grid"}, {"Hold O", "Show the original"}, {"Ctrl+Z", "Undo"},
             {"Ctrl+Y", "Redo"}, {"Ctrl+S", "Save"}, {"Right click", "Pick a colour"}, {"Middle drag", "Pan"},
-            {"Wheel", "Zoom"}, {"J in game", "Edit target"}};
+            {"Wheel", "Zoom"}, {"", "Edit target"}};
 
     final Workspace ws;
     final Ui ui = new Ui();
@@ -296,7 +297,7 @@ public final class EditorScreen extends Screen {
         ui.area(0, 0, width, height, (mx, my, pressed) -> {
             if (pressed) help = false;
         });
-        int rows = (HELP.length + 1) / 2, w = Math.min(330, width - 16), h = 34 + rows * 12 + 8;
+        int rows = (HELP.length + 1) / 2, w = Math.min(330, width - 16), h = 34 + rows * 12 + 24;
         int x = (width - w) / 2, y = Math.max(4, (height - h) / 2);
         Theme.shadow(g, x, y, w, h);
         Theme.box(g, x, y, w, h, Theme.PANEL, Theme.BORDER);
@@ -304,13 +305,16 @@ public final class EditorScreen extends Screen {
         ui.text(g, "Esc or click to close", x + w - 10 - font.width("Esc or click to close"), y + 9, Theme.FAINT);
         ui.rule(g, x + 8, y + 22, w - 16);
         int col = (w - 20) / 2;
+        String pickKey = TpmClient.PICK_KEY == null ? "J" : TpmClient.PICK_KEY.getTranslatedKeyMessage().getString();
         for (int i = 0; i < HELP.length; i++) {
+            String keyLabel = HELP[i][0].isEmpty() ? pickKey + " in game" : HELP[i][0];
             int cx = x + 10 + (i / rows) * col, cy = y + 29 + (i % rows) * 12;
-            int kw = font.width(HELP[i][0]) + 8;
+            int kw = font.width(keyLabel) + 8;
             Theme.rrect(g, cx, cy - 1, kw, 11, Theme.CONTROL);
-            ui.text(g, HELP[i][0], cx + 4, cy, Theme.ACCENT_HI);
+            ui.text(g, keyLabel, cx + 4, cy, Theme.ACCENT_HI);
             ui.text(g, ui.fit(HELP[i][1], col - kw - 12), cx + kw + 5, cy, Theme.MUTED);
         }
+        ui.text(g, ui.fit("Change keys in Options > Controls > Key Binds > Texture Pack Maker", w - 20), x + 10, y + h - 14, Theme.FAINT);
     }
 
     private void openProfiles() {
@@ -369,6 +373,10 @@ public final class EditorScreen extends Screen {
 
     public void focusSearch() {
         browser.focusSearch(ui);
+    }
+
+    public int pendingThumbnails() {
+        return browser.pendingThumbnails();
     }
 
     public int visibleTextureCount() {

@@ -15,6 +15,7 @@ import net.minecraft.client.gui.screens.PauseScreen;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.TitleScreen;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
 import org.lwjgl.glfw.GLFW;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -26,6 +27,7 @@ public final class TpmClient implements ClientModInitializer {
     public static final String ID = "texturepackmaker";
     public static final Logger LOG = LoggerFactory.getLogger(ID);
     private static Workspace workspace;
+    public static KeyMapping OPEN_KEY, PICK_KEY;
 
     /** Created on first use, when the game's resources are ready. */
     public static Workspace workspace() throws IOException {
@@ -43,10 +45,12 @@ public final class TpmClient implements ClientModInitializer {
 
     @Override
     public void onInitializeClient() {
-        KeyMapping key = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.texturepackmaker.open",
-                InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_K, KeyMapping.Category.MISC));
-        KeyMapping pick = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.texturepackmaker.pick",
-                InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_J, KeyMapping.Category.MISC));
+        // own section in Options > Controls > Key Binds
+        KeyMapping.Category category = KeyMapping.Category.register(Identifier.fromNamespaceAndPath(ID, "main"));
+        KeyMapping key = OPEN_KEY = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.texturepackmaker.open",
+                InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_K, category));
+        KeyMapping pick = PICK_KEY = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.texturepackmaker.pick",
+                InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_J, category));
         ClientTickEvents.END_CLIENT_TICK.register(mc -> {
             while (key.consumeClick()) open(mc, null);
             while (pick.consumeClick()) Picker.open(mc);

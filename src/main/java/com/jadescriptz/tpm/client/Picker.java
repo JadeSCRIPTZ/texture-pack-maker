@@ -3,6 +3,7 @@ package com.jadescriptz.tpm.client;
 import com.jadescriptz.tpm.client.ui.EditorScreen;
 import com.jadescriptz.tpm.core.TextureGuess;
 import net.minecraft.client.Minecraft;
+import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.EntityHitResult;
@@ -23,7 +24,8 @@ final class Picker {
             if (hit != null && hit.getType() == HitResult.Type.BLOCK && mc.level != null) {
                 BlockHitResult block = (BlockHitResult) hit;
                 id = BuiltInRegistries.BLOCK.getKey(mc.level.getBlockState(block.getBlockPos()).getBlock()).getPath();
-                texture = TextureGuess.block(id, catalog);
+                Direction face = block.getDirection();
+                texture = TextureGuess.block(id, face == Direction.UP ? "up" : face == Direction.DOWN ? "down" : "side", catalog);
             } else if (hit != null && hit.getType() == HitResult.Type.ENTITY) {
                 id = BuiltInRegistries.ENTITY_TYPE.getKey(((EntityHitResult) hit).getEntity().getType()).getPath();
                 texture = TextureGuess.entity(id, catalog);
@@ -31,8 +33,11 @@ final class Picker {
                 id = BuiltInRegistries.ITEM.getKey(mc.player.getMainHandItem().getItem()).getPath();
                 texture = TextureGuess.item(id, catalog);
             }
-            // no exact texture: open the browser with the name in the search box
-            mc.gui.setScreen(new EditorScreen(ws, null, texture, texture == null ? id : null));
+            // the exact texture opens, and the search box lists its relatives (top, side, bottom, variants)
+            mc.gui.setScreen(new EditorScreen(ws, null, texture, id));
+            if (id == null) ws.message("Aim at a block or mob, or hold an item, then press the key", false);
+            else if (texture == null) ws.message("No texture found for " + id + ", showing the closest matches", false);
+            else ws.message("Editing " + texture.substring(0, texture.length() - 4) + " (" + id + ")", false);
         } catch (IOException | RuntimeException e) {
             TpmClient.LOG.error("Could not open the editor for the target", e);
         }

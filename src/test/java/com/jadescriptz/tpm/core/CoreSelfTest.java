@@ -51,6 +51,13 @@ public final class CoreSelfTest {
         check("entity/zombie/zombie.png".equals(TextureGuess.entity("zombie", cat)), "entity folder");
         check("entity/pig/pig_temperate.png".equals(TextureGuess.entity("pig", cat)), "entity variant");
         check(TextureGuess.block("nonexistent_thing", cat) == null, "no guess");
+        Set<String> faces = Set.of("block/grass_block_top.png", "block/grass_block_side.png", "block/oak_log.png",
+                "block/oak_log_top.png", "block/oak_planks.png");
+        check("block/grass_block_top.png".equals(TextureGuess.block("grass_block", "up", faces)), "face up");
+        check("block/grass_block_side.png".equals(TextureGuess.block("grass_block", "side", faces)), "face side");
+        check("block/oak_log_top.png".equals(TextureGuess.block("oak_log", "up", faces)), "log top");
+        check("block/oak_log.png".equals(TextureGuess.block("oak_log", "side", faces)), "log side has no suffix");
+        check("block/oak_planks.png".equals(TextureGuess.block("oak_stairs", "up", faces)), "stairs keep the face rule");
 
         BitSet touched = new BitSet();
         c.stamp(0, 3, 1, 0xFFFFFFFF, 0.5f, false, touched);

@@ -336,6 +336,11 @@ public final class Workspace {
         return cached;
     }
 
+    /** True once a preview was tried for this texture (even if it could not be read). */
+    public boolean hasThumbnail(String rel) {
+        return thumbnails.containsKey(rel);
+    }
+
     private void forgetThumbnail(String rel) {
         GpuImage old = thumbnails.remove(rel);
         if (old != null) old.close();

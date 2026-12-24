@@ -9,7 +9,8 @@ For **Minecraft 26.2**, **Fabric** (client side only).
 
 ## Open it
 - **Texture Maker** button on the title screen and pause menu, or press **K** (rebindable).
-- Press **J** in a world to edit what you look at: the block, the mob, or the item in your hand. If no exact texture is found, the browser opens with the name already searched.
+- Aim at a block or mob (or hold an item) and press **J** to edit it. It opens the exact texture of the face you look at (top, side or bottom) and lists related textures in the search box so you can jump to the other faces. If no exact texture exists, the closest matches are listed.
+- Both keys are in **Options > Controls > Key Binds > Texture Pack Maker**, where you can set them to anything you like.
 
 It also works from the title screen, no world needed.
 

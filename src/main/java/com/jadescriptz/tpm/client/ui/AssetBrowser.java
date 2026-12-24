@@ -24,10 +24,16 @@ final class AssetBrowser {
     private String shownKey = "";
     private Rect grid = new Rect(0, 0, 0, 0);
     private int cols = 1;
+    private int pending;
     private final TextField search = new TextField("Search textures", 64, TextField.ANY, v -> {
         query = v;
         scrollTarget = 0;
     });
+
+    /** Visible cells still waiting for their preview; 0 once everything on screen is drawn. */
+    int pendingThumbnails() {
+        return pending;
+    }
 
     int shownCount() {
         return shown.size();
@@ -113,6 +119,7 @@ final class AssetBrowser {
         String hovered = null;
         GpuImage hoveredImage = null;
         int loads = 0;
+        pending = 0;
         g.enableScissor(grid.x(), grid.y(), grid.right(), grid.bottom());
         for (int row = sp / CELL; row * CELL - sp < grid.h(); row++) {
             for (int col = 0; col < cols; col++) {
@@ -125,9 +132,17 @@ final class AssetBrowser {
                 boolean selected = rel.equals(ws.texture);
                 if (selected) Theme.box(g, px + 1, py + 1, 18, 18, Theme.CANVAS, Theme.ACCENT);
                 else Theme.rrect(g, px + 1, py + 1, 18, 18, over ? Theme.HOVER : Theme.CANVAS);
-                GpuImage image = loads < LOADS_PER_FRAME ? ws.thumbnail(rel) : null;
-                loads++;
+                // only previews that have to be decoded count against the per-frame budget
+                boolean known = ws.hasThumbnail(rel);
+                GpuImage image = null;
+                if (known || loads < LOADS_PER_FRAME) {
+                    image = ws.thumbnail(rel);
+                    if (!known) loads++;
+                } else {
+                    pending++;
+                }
                 if (image != null) drawThumbnail(g, image, px + 2, py + 2, 16);
+                else if (known) Icon.CLOSE.draw(g, px + 6, py + 6, Theme.FAINT);
                 if (ws.modified.contains(rel)) {
                     g.fill(px + 13, py + 1, px + 19, py + 7, Theme.PANEL);
                     g.fill(px + 14, py + 2, px + 18, py + 6, Theme.ACCENT);
